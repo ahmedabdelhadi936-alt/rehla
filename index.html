@@ -248,9 +248,10 @@ try{
   const {initializeApp}=await import(B+'firebase-app.js');
   const A=await import(B+'firebase-auth.js'),S=await import(B+'firebase-firestore.js');
   const app=initializeApp(C),auth=A.getAuth(app),fs=S.getFirestore(app),prov=new A.GoogleAuthProvider();
+  let busy=false;
   window.FB={
     onAuth:cb=>A.onAuthStateChanged(auth,cb),
-    signIn:()=>A.signInWithPopup(auth,prov).catch(e=>{if(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment')return A.signInWithRedirect(auth,prov);throw e}),
+    signIn:()=>{if(busy)return Promise.reject({code:'auth/busy'});busy=true;return A.signInWithPopup(auth,prov).catch(e=>{if(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment')return A.signInWithRedirect(auth,prov);throw e}).finally(()=>{busy=false})},
     signOut:()=>A.signOut(auth),
     get:async(uid,k)=>{const x=await S.getDoc(S.doc(fs,'users',uid,'data',k));return x.exists()?x.data().json:null},
     set:(uid,k,json)=>S.setDoc(S.doc(fs,'users',uid,'data',k),{json,t:Date.now()})
@@ -277,7 +278,7 @@ function gate(){return new Promise(async res=>{
   const box=el('div',{style:'position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:var(--bg);padding:20px'},el('div',{className:'card',style:'max-width:380px;text-align:center;animation:none;opacity:1;transform:none'},hdrLogo('width:min(260px,70vw);margin:0 auto 10px'),el('div',{textContent:'سجّل الدخول لتفتح بياناتك على أي جهاز'}),btn,msgBox));
   document.body.append(box);
   if(!window.FB){btn.hidden=true;msgBox.textContent=window.FBERR==='no-config'?'لم تُضبط إعدادات Firebase بعد. ضعها في أعلى الملف.':'تعذر تحميل خدمة الدخول، تحقق من الاتصال أو من الإعدادات.';return}
-  btn.onclick=()=>{msgBox.textContent='';window.FB.signIn().catch(e=>{msgBox.textContent='تعذر الدخول: '+(e.code||'')})};
+    btn.onclick=()=>{if(btn.disabled)return;msgBox.textContent='';btn.disabled=true;btn.textContent='جارٍ فتح نافذة Google…';window.FB.signIn().catch(e=>{msgBox.textContent='تعذر الدخول: '+(e.code||'')}).finally(()=>{btn.disabled=false;btn.textContent='تسجيل الدخول بحساب Google'})};
   let done=false;
   window.FB.onAuth(u=>{
     if(!u){if(done)location.reload();return}
