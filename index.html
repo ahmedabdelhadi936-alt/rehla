@@ -200,6 +200,14 @@ input[type=checkbox]:disabled{opacity:.35;cursor:not-allowed}
 .opt.sel.o-bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
 .warn{margin-top:10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad);font-size:14px;line-height:1.6}
 .pri.bad{background:var(--bad);color:#fff}
+.qt{font-size:19px;line-height:1.8;font-weight:600;padding:4px;white-space:pre-wrap}
+.qbox{border-inline-start:4px solid var(--mint)}
+.nb3{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.nb3>.card{margin:0;padding:12px 14px}
+.nb3 h3{font-size:14px;margin:0 0 6px;opacity:.85}
+.nb3 .qt{font-size:15px;line-height:1.7;min-height:56px}
+.nb3 textarea{min-height:84px;margin:0;background:transparent}
+.nb3 .row{margin:6px 0 0}.nb3 .row button{min-height:32px;padding:4px 10px;font-size:12px}
 html.lite #bg>*,html.lite #bg::after{display:none}
 html.lite #bg{animation:none}
 body.paused #bg *{animation-play-state:paused}
@@ -349,7 +357,7 @@ async function forty(){
     s.onchange=()=>{
       if(s.value&&s.value!==OPT[0]){
         const no=el('button',{textContent:'إلغاء (اختيار بالغلط)',onclick:show});
-        warn.replaceChildren(card(el('p',{textContent:'سيتم حذف كل ما سبق والبدء من اليوم الأول.'}),el('button',{textContent:'تأكيد الإعادة',onclick:()=>{F.days={};if(F.reward)F.reward.got=false;save('forty');show();scrollTo(0,0)}}),' ',no));
+        warn.replaceChildren(card(el('p',{textContent:'سيتم حذف كل ما سبق والبدء من اليوم الأول.'}),el('button',{textContent:'تأكيد الإعادة',onclick:()=>{F.days={};F.start=today();if(F.reward)F.reward.got=false;save('forty');show();scrollTo(0,0)}}),' ',no));
         warn.scrollIntoView({block:'center'});return;
       }
       (F.days[i]=F.days[i]||[])[j]=s.value;save('forty');b.set(done()/40);if(full(F.days[i])){burst(s);setTimeout(show,900)}
@@ -438,7 +446,7 @@ function prayerModal(F,at,j,after){
   const body=el('div',{className:'mb'}),foot=el('div',{className:'mf'}),ov=el('div',{className:'ov'});
   const close=()=>ov.remove();
   const choose=o=>{if(o===OPT[0]){(F.days[at]=F.days[at]||[])[j]=o;save('forty');close();after(true)}else{pend=o;render()}};
-  const reset=()=>{F.days={};if(F.reward)F.reward.got=false;save('forty');close();after(false)};
+  const reset=()=>{F.days={};F.start=today();if(F.reward)F.reward.got=false;save('forty');close();after(false)};
   const render=()=>{
     body.replaceChildren(...OPT.map((o,k)=>el('button',{className:'opt '+(k===0?'o-ok':'o-bad')+((pend||cur)===o?' sel':''),textContent:o,onclick:()=>choose(o)})),...(pend?[el('div',{className:'warn',textContent:'⚠ اختيار «'+pend+'» سيعيد الأربعين يوماً كاملة من اليوم الأول ويحذف كل ما سُجّل.'})]:[]));
     foot.replaceChildren(...(pend?[el('button',{className:'pri bad',textContent:'تأكيد الإعادة',onclick:reset}),el('button',{className:'gh',textContent:'تراجع',onclick:()=>{pend='';render()}})]:[el('button',{className:'gh',textContent:'إغلاق',onclick:close})]));
@@ -447,34 +455,57 @@ function prayerModal(F,at,j,after){
   ov.onclick=e=>{if(e.target===ov)close()};
   render();document.body.append(ov);
 }
+const QUOTES=['خطوة صغيرة كل يوم أفضل من قفزة واحدة ثم توقف.','الانضباط أن تفعل ما يجب، حين لا ترغب.','لا تنتظر الحماس، ابدأ وسيأتي معك.','كل يوم تُنجزه يقرّبك ممن تريد أن تكونه.','التغيير لا يحدث فجأة، بل يتراكم بصمت.','اجعل أصغر مهمة اليوم نصراً صغيراً.','من حافظ على عادته حافظ على مستقبله.','الاستمرارية تصنع ما لا تصنعه الحماسة.','لا تقارن بدايتك بنهاية غيرك.','ما تفعله اليوم رسالتك إلى نفسك غداً.','ساعة مركّزة تغني عن يوم مشتّت.','تعثّرك لا يُلغي رحلتك، توقفك وحده يفعل.','ما يُرتَّب اليوم يُنجَز غداً.','كن صبوراً مع نفسك، وصارماً مع كسلك.'];
+async function notesBoxes(){
+  const N=await load('notes');
+  if(N.qi==null){const d0=new Date(today()+'T12:00');N.qi=Math.floor((d0-new Date(d0.getFullYear(),0,0))/864e5)%QUOTES.length;save('notes')}
+  const qt=el('div',{className:'qt'}),edit=el('textarea',{placeholder:'اكتب اقتباسك أو عبارتك التحفيزية…',value:N.q||''});
+  const draw=()=>{qt.textContent='“'+((N.q&&N.q.trim())?N.q:QUOTES[N.qi%QUOTES.length])+'”'};
+  edit.hidden=true;edit.oninput=e=>{N.q=e.target.value;save('notes');grow(edit);draw()};
+  const eb=el('button',{className:'gh',onclick:()=>{edit.hidden=!edit.hidden;if(!edit.hidden){grow(edit);edit.focus()}}},ico('pen',14),' اكتب اقتباسك');
+  const rb=el('button',{className:'gh',textContent:'↺ اقتباس اليوم',onclick:()=>{N.q='';edit.value='';let n;do{n=Math.floor(Math.random()*QUOTES.length)}while(n===N.qi&&QUOTES.length>1);N.qi=n;save('notes');draw()}});
+  const qbox=card(el('h3',{textContent:'“ اقتباس'}),qt,edit,el('div',{className:'row'},eb,rb));
+  qbox.classList.add('qbox');
+  const nbox=(k,t)=>{const ta=el('textarea',{placeholder:'اكتب ملاحظاتك…',value:N[k]||'',oninput:e=>{N[k]=e.target.value;save('notes');grow(ta)}});setTimeout(()=>grow(ta),0);return card(el('h3',{},ico('pen'),t),ta)};
+  draw();return [qbox,nbox('a','ملاحظات 1'),nbox('b','ملاحظات 2')];
+}
 async function shortcutCard(){
   const tn=today(),H=await load('habits'),F=await load('forty');F.days=F.days||{};
   const rows=[];let total=0,doneN=0,later=0;
   const hdr=el('div',{className:'lb'});
-  const cnt=()=>{hdr.textContent='العادات'+(total?' · '+doneN+'/'+total+' اليوم':'')};
+  const cnt=()=>{hdr.textContent='العادات'+(total?' · '+doneN+'/'+total+(date===tn?' اليوم':' لهذا التاريخ'):'')};
   (H.list||[]).forEach(h=>{
-    const t=Math.round((new Date(tn+'T12:00')-new Date(h.from+'T12:00'))/864e5);
+    const t=Math.round((new Date(date+'T12:00')-new Date(h.from+'T12:00'))/864e5);
     if(isNaN(t))return;if(t<0){later++;return}if(t>89)return;
     h.done=h.done||{};total++;if(h.done[t])doneN++;
     const pill=el('span',{className:'lb',style:'margin:0;white-space:nowrap',textContent:'يوم '+(t+1)+'/90'+hs(h)});
     rows.push(el('div',{className:'row'},check(h.done[t],v=>{h.done[t]=v;doneN+=v?1:-1;cnt();pill.textContent='يوم '+(t+1)+'/90'+hs(h);save('habits')}),el('span',{textContent:h.name,style:'flex:1'}),pill));
   });
   cnt();
-  const fd=a=>!!a&&[0,1,2,3,4].every(j=>a[j]===OPT[0]);let at=0;while(at<40&&fd(F.days[at]))at++;
-  const day=()=>F.days[at]||(F.days[at]=[]);
-  const prow=at>=40?[el('div',{className:'lb',textContent:'🎉 أتممت الأربعين يوماً'})]:PN.map((n,j)=>{
-    const st=el('span',{className:'lb',style:'margin:0;flex:1'});
-    const upd=()=>{const v=day()[j];st.textContent=v?(v===OPT[0]?'✓ طبقت كل الشروط':v):'لم تُسجَّل';cb.checked=v===OPT[0]};
-    const next=()=>{if(fd(F.days[at]))setTimeout(show,900)};
-    const cb=check(day()[j]===OPT[0],v=>{day()[j]=v?OPT[0]:'';save('forty');upd();next()});
-    const more=el('button',{className:'gh x',title:'اختر الحالة',onclick:()=>prayerModal(F,at,j,ok=>{if(ok){upd();next()}else show()})},ico('dots',18));
-    upd();
-    return el('div',{className:'row'},cb,el('span',{textContent:n,style:'min-width:56px;font-weight:600'}),st,more);
-  });
-  const head=el('div',{className:'row'},el('span',{className:'lb',style:'flex:1;margin:0',textContent:at>=40?'الأربعون يوماً':'🕌 الأربعون: اليوم '+(at+1)+' من 40'}),el('button',{className:'gh',textContent:'فتح التبويب',onclick:()=>{tab=TABS.findIndex(x=>x[0]==='الأربعين');show()}}));
-  return card(el('h3',{},ico('bolt'),'اختصار اليوم'),hdr,...(rows.length?rows:[el('div',{className:'lb',textContent:'لا عادات نشطة اليوم'+(later?' ('+later+' تبدأ لاحقاً)':'')})]),head,...prow);
+  const fd=a=>!!a&&[0,1,2,3,4].every(j=>a[j]===OPT[0]);
+  const idx=F.start?Math.round((new Date(date+'T12:00')-new Date(F.start+'T12:00'))/864e5):null;
+  const day=()=>F.days[idx]||(F.days[idx]=[]);
+  const openTab=()=>{tab=TABS.findIndex(x=>x[0]==='الأربعين');show()};
+  let prow=[],label='';
+  if(idx===null){label='حدّد تاريخ بداية الأربعين';prow=[el('div',{className:'row'},el('button',{className:'pri',textContent:'📍 ابدأ اليوم',onclick:()=>{F.start=tn;save('forty');show()}}))]}
+  else if(idx<0){label='🕌 تبدأ الأربعون في '+F.start}
+  else if(idx>=40){label='🕌 انتهت مدة الأربعين ('+F.start+' ← '+add(F.start,39)+')'}
+  else{
+    label='🕌 الأربعون: اليوم '+(idx+1)+' من 40';
+    prow=PN.map((n,j)=>{
+      const st=el('span',{className:'lb',style:'margin:0;flex:1'});
+      const upd=()=>{const v=day()[j];st.textContent=v?(v===OPT[0]?'✓ طبقت كل الشروط':v):'لم تُسجَّل';cb.checked=v===OPT[0]};
+      const next=()=>{if(fd(F.days[idx]))msg('أتممت فروض اليوم 🎉')};
+      const cb=check(day()[j]===OPT[0],v=>{day()[j]=v?OPT[0]:'';save('forty');upd();next()});
+      const more=el('button',{className:'gh x',title:'اختر الحالة',onclick:()=>prayerModal(F,idx,j,ok=>{if(ok){upd();next()}else show()})},ico('dots',18));
+      upd();
+      return el('div',{className:'row'},cb,el('span',{textContent:n,style:'min-width:56px;font-weight:600'}),st,more);
+    });
+  }
+  const head=el('div',{className:'row'},el('span',{className:'lb',style:'flex:1;margin:0',textContent:label}),el('button',{className:'gh',textContent:'فتح التبويب',onclick:openTab}));
+  return card(el('h3',{},ico('bolt'),date===tn?'اختصار اليوم':'اختصار يوم '+date),hdr,...(rows.length?rows:[el('div',{className:'lb',textContent:'لا عادات نشطة '+(date===tn?'اليوم':'لهذا التاريخ')+(later?' ('+later+' تبدأ لاحقاً)':'')})]),head,...prow);
 }
-const ICN={"sun": ["M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", "M12 2v2", "M12 20v2", "M4.9 4.9l1.4 1.4", "M17.7 17.7l1.4 1.4", "M2 12h2", "M20 12h2", "M6.3 17.7l-1.4 1.4", "M19.1 4.9l-1.4 1.4"], "target": ["M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z", "M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12z", "M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"], "cal": ["M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", "M8 2v4", "M16 2v4", "M3 10h18"], "moon": ["M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"], "leaf": ["M12 21v-8", "M12 13c0-4 3-6.5 8-6.5 0 4.5-3 7-8 6.5z", "M12 15c0-3.2-2.4-5-6.5-5 0 3.4 2.4 5.4 6.5 5z"], "gift": ["M20 12v9H4v-9", "M2 7h20v5H2z", "M12 21V7", "M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z", "M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"], "lock": ["M7 11V7a5 5 0 0 1 10 0v4", "M5 11h14a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z"], "flame": ["M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3a2.5 2.5 0 0 0 2.5 2.5z"], "timer": ["M10 2h4", "M12 14l3-3", "M12 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16z"], "coffee": ["M17 8h1a4 4 0 0 1 0 8h-1", "M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z", "M6 2v3", "M10 2v3", "M14 2v3"], "bolt": ["M13 2L3 14h9l-1 8 10-12h-9z"], "clock": ["M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z", "M12 6v6l4 2"], "x": ["M18 6L6 18", "M6 6l12 12"], "check": ["M20 6L9 17l-5-5"], "dots": ["M12 12h.01", "M19 12h.01", "M5 12h.01"]};
+const ICN={"sun": ["M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", "M12 2v2", "M12 20v2", "M4.9 4.9l1.4 1.4", "M17.7 17.7l1.4 1.4", "M2 12h2", "M20 12h2", "M6.3 17.7l-1.4 1.4", "M19.1 4.9l-1.4 1.4"], "target": ["M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z", "M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12z", "M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"], "cal": ["M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", "M8 2v4", "M16 2v4", "M3 10h18"], "moon": ["M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"], "leaf": ["M12 21v-8", "M12 13c0-4 3-6.5 8-6.5 0 4.5-3 7-8 6.5z", "M12 15c0-3.2-2.4-5-6.5-5 0 3.4 2.4 5.4 6.5 5z"], "gift": ["M20 12v9H4v-9", "M2 7h20v5H2z", "M12 21V7", "M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z", "M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"], "lock": ["M7 11V7a5 5 0 0 1 10 0v4", "M5 11h14a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z"], "flame": ["M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3a2.5 2.5 0 0 0 2.5 2.5z"], "timer": ["M10 2h4", "M12 14l3-3", "M12 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16z"], "coffee": ["M17 8h1a4 4 0 0 1 0 8h-1", "M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z", "M6 2v3", "M10 2v3", "M14 2v3"], "bolt": ["M13 2L3 14h9l-1 8 10-12h-9z"], "clock": ["M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z", "M12 6v6l4 2"], "x": ["M18 6L6 18", "M6 6l12 12"], "check": ["M20 6L9 17l-5-5"], "dots": ["M12 12h.01", "M19 12h.01", "M5 12h.01"], "pen": ["M12 20h9", "M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"]};
 const ico=(n,s)=>{const N='http://www.w3.org/2000/svg',v=document.createElementNS(N,'svg');v.setAttribute('viewBox','0 0 24 24');v.setAttribute('class','ic');if(s){v.style.width=v.style.height=s+'px'}if(n==='dots')v.style.strokeWidth=3.6;(ICN[n]||[]).forEach(d=>{const p=document.createElementNS(N,'path');p.setAttribute('d',d);v.append(p)});return v};
 const TABS=[['المهام',tasks,0,'sun'],['الأهداف',goals,1,'target'],['الأسبوع',weekTab,4,'cal'],['الأربعين',forty,2,'moon'],['العادات',habits,3,'leaf']];
 const HEAD=['مهام اليوم','أهدافك','خطة الأسبوع','أربعون يوماً','عادات جديدة'];
@@ -716,7 +747,7 @@ async function withExtras(nodes){
     rw.style.outline=ok?'2px solid var(--mint)':'none';rw.style.opacity=ok?1:.85;
     if(ok&&!was){burst(icon);msg('فتحت مكافأتك 🎁')}was=ok}
   upd(lastF);rwUpdate=upd;
-  const sc=await shortcutCard();return [rw,st,nodes[0],pomo(),sc,...nodes.slice(1),cp];
+  const sc=await shortcutCard(),nb=await notesBoxes();return [el('div',{className:'nb3'},...nb),rw,st,nodes[0],pomo(),sc,...nodes.slice(1),cp];
 }
 async function toToday(t,b){
   if(!t)return;const d=iso(new Date()),k='m-'+d.slice(0,7),M=await load(k),a=M[d]||(M[d]=[]);
